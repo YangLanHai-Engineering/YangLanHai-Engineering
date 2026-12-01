@@ -88,7 +88,7 @@
     .site-card:focus-visible { outline:3px solid #06c755; outline-offset:2px; }
     .site-card .cov { position:relative; aspect-ratio:4/3; background:#0e1a2b; overflow:hidden; }
     .site-card .cov::after { content:"照片待補"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#8fa3bb; font-size:.9rem; }
-    .site-card .cov img { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:cover; background:#0e1a2b; }
+    .site-card .cov img, .site-card .cov video { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:cover; background:#0e1a2b; }
     .site-card .meta { padding:12px 14px 14px; }
     .site-card .nm { display:block; color:#12365c; font-weight:bold; font-size:1.1rem; }
     .site-card .ct { display:block; color:#888; font-size:.85rem; margin-top:2px; }
@@ -97,7 +97,7 @@
                         font-family:inherit; font-size:.95rem; transition:background .3s, color .3s; }
     .modal-nav button:hover { background:#12365c; color:#fff; }
 
-    /* 第三層：照片 */
+    /* 第三層：照片與影片 */
     .photo-head { display:flex; align-items:center; gap:12px; padding:14px 64px 12px 16px; }
     .back-btn { flex:none; border:1px solid #dde3ea; background:#f4f7fa; color:#12365c; padding:7px 16px; border-radius:30px; cursor:pointer;
                 font-family:inherit; font-size:.95rem; transition:background .3s, color .3s; }
@@ -107,6 +107,9 @@
     .shot { position:relative; height:min(70vh,560px); background:#0e1a2b; overflow:hidden; }
     .shot::after { content:"照片待補"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#8fa3bb; }
     .shot img { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:contain; background:#0e1a2b; }
+    .shot video { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:contain; background:#000; display:none; }
+    .shot.media-on .caption { bottom:64px; }
+    .shot.media-on .counter { bottom:64px; }
     .tag { position:absolute; top:12px; left:12px; z-index:2; padding:3px 14px; border-radius:20px; font-size:.9rem; font-weight:bold; color:#fff; background:#06c755; }
     .pic-arrow { position:absolute; top:50%; transform:translateY(-50%); z-index:3; width:44px; height:44px; border:0; border-radius:50%;
                  background:rgba(0,0,0,.55); color:#fff; font-size:1.6rem; cursor:pointer; transition:background .3s; }
@@ -124,6 +127,10 @@
                   opacity:.55; border:2px solid transparent; transition:opacity .3s, border-color .3s; }
     .thumbs img:hover { opacity:.85; }
     .thumbs img.active { opacity:1; border-color:#06c755; }
+    .thumbs .vthumb { flex:none; width:84px; height:56px; display:flex; align-items:center; justify-content:center; background:#1d5a8f; color:#fff;
+                      border-radius:8px; cursor:pointer; opacity:.55; border:2px solid transparent; transition:opacity .3s, border-color .3s; }
+    .thumbs .vthumb:hover { opacity:.85; }
+    .thumbs .vthumb.active { opacity:1; border-color:#06c755; }
     .thumbs:empty { display:none; }
 
     /* 頁尾 */
@@ -213,15 +220,16 @@
         <div class="modal-nav"><button id="mPrev">‹ 上一項</button><button id="mNext">下一項 ›</button></div>
       </div>
 
-      <!-- 第三層：照片 -->
+      <!-- 第三層：照片與影片 -->
       <div class="view" id="vPhotos">
         <div class="photo-head">
           <button class="back-btn" id="backBtn">‹ 返回案場列表</button>
           <div class="photo-title"><span id="pSite"></span><small id="pSvc"></small></div>
         </div>
-        <div class="shot">
+        <div class="shot" id="shot">
           <span class="tag">案例展示</span>
           <img id="mImg" alt="案例展示">
+          <video id="mVideo" controls playsinline preload="metadata"></video>
           <button class="pic-arrow prev" id="pPrev" aria-label="上一張">‹</button>
           <button class="pic-arrow next" id="pNext" aria-label="下一張">›</button>
           <span class="counter" id="pCount"></span>
@@ -246,7 +254,7 @@
   <section id="contact">
     <h2 class="reveal">聯絡我們</h2>
     <p class="reveal">陽嵐海工程有限公司｜統編 94136064<br>
-    電話：03-4798590　網路工程業務  彭禹涵  手機：0988-197-736<br>
+    電話：03-4798590　手機：0988-197-736<br>
     地址：桃園市龍潭區龍華路一段39號</p>
     <div class="qrbox reveal">
       <img src="line-qr.png" alt="陽嵐海工程 LINE 官方帳號 QR Code">
@@ -265,10 +273,10 @@
 
   <script>
     /* =====================================================
-       案例資料：服務代號 → 案場清單 → 照片清單
-       案場：{ name:'案場名稱', cover:'封面(可省略)', photos:[['圖片路徑','地點說明'], ...] }
-       封面省略時，自動使用該案場第一張照片
-       路徑是相對於 index.html 的位置，例如 p1/heping/01.jpg
+       案例資料：服務代號 → 案場清單 → 照片或影片清單
+       案場：{ name:'案場名稱', cover:'封面(可省略)', photos:[['路徑','說明'], ...] }
+       路徑結尾是 .mp4 / .webm 會自動用影片播放器顯示
+       封面省略時，自動使用第一個項目（照片或影片畫面）
        ===================================================== */
     const PHOTOS = {
       p1: [
@@ -282,6 +290,7 @@
           ['p1/heping/07.jpg', '和平路翻修7'],
           ['p1/heping/08.jpg', '和平路翻修8'],
           ['p1/heping/09.jpg', '和平路翻修9'],
+          ['p1/heping/10.jpg', '和平路翻修10']
         ]},
         { name: '湖口透天翻修', photos: [
           ['p1/Hukou/01.jpg', '湖口透天翻修1'],
@@ -292,6 +301,7 @@
           ['p1/Hukou/06.jpg', '湖口透天翻修6'],
           ['p1/Hukou/07.jpg', '湖口透天翻修7'],
           ['p1/Hukou/08.jpg', '湖口透天翻修8'],
+          ['p1/Hukou/09.jpg', '湖口透天翻修9']
         ]}
       ],
       p2: [{ name: '水電工程施工', photos: [
@@ -366,18 +376,18 @@
         ]}
       ],
       p5: [{ name: '日本愛克壁板工程', photos: [
-          ['p5/a/01.jpg', '桃園-蘆竹愛克壁板1'],
-          ['p5/a/02.jpg', '桃園-蘆竹愛克壁板2'],
-          ['p5/a/03.jpg', '桃園-蘆竹愛克壁板3'],
-          ['p5/a/04.jpg', '桃園-蘆竹愛克壁板4'],
-          ['p5/a/05.jpg', '桃園-蘆竹愛克壁板5'],
-          ['p5/a/06.jpg', '桃園-蘆竹愛克壁板6'],
-          ['p5/a/07.jpg', '桃園-蘆竹愛克壁板7'],
-          ['p5/a/08.jpg', '台中-太平愛克壁板8'],
-          ['p5/a/09.jpg', '台中-太平愛克壁板9'],
-          ['p5/a/10.jpg', '台中-太平愛克壁板10'],
-          ['p5/a/11.jpg', '台中-太平愛克壁板11'],
-          ['p5/a/12.jpg', '台中-太平愛克壁板12']
+          ['p5/a/01.jpg', '新竹-芎林愛克壁板1'],
+          ['p5/a/02.jpg', '新竹-芎林愛克壁板2'],
+          ['p5/a/03.jpg', '新竹-芎林愛克壁板3'],
+          ['p5/a/04.jpg', '新竹-芎林愛克壁板4'],
+          ['p5/a/05.jpg', '新竹-芎林愛克壁板5'],
+          ['p5/a/06.jpg', '新竹-芎林愛克壁板6'],
+          ['p5/a/07.jpg', '新竹-芎林愛克壁板7'],
+          ['p5/a/08.jpg', '新竹-芎林愛克壁板8'],
+          ['p5/a/09.jpg', '新竹-芎林愛克壁板9'],
+          ['p5/a/10.jpg', '新竹-芎林愛克壁板10'],
+          ['p5/a/11.jpg', '新竹-芎林愛克壁板11'],
+          ['p5/a/12.jpg', '新竹-芎林愛克壁板12']
         ]}
       ],
       p6: [{ name: '德國Krono超耐磨地板', photos: [
@@ -409,7 +419,12 @@
           ['p7/Hsinchu/09.jpg', '新竹-六家國小特殊造型人造石+鏡子9']
         ]}
       ],
-      p8: [{ name: '請填寫案場', photos: [['p8/a/01.jpg', '請填寫地點'], ['p8/a/02.jpg', '請填寫地點']] }]
+      /* 防水案例：影片放在 p8/a/ 資料夾，檔名 01.mp4。要加第二支就複製一行改成 02.mp4 */
+      p8: [{ name: '樓層板與外牆防水', photos: [
+          ['p8/a/02.mp4', '樓層板與外牆防水施工影片1'],
+          ['p8/a/03.mp4', '樓層板與外牆防水施工照片2'],
+        ]}
+      ]
     };
 
     const io = new IntersectionObserver(es => es.forEach(e => {
@@ -426,13 +441,24 @@
     const vPhotos = document.getElementById('vPhotos');
     const siteGrid = document.getElementById('siteGrid');
     const backBtn = document.getElementById('backBtn');
+    const shot = document.getElementById('shot');
     const mImg = document.getElementById('mImg');
+    const mVideo = document.getElementById('mVideo');
     const thumbsBox = document.getElementById('thumbs');
     const pPrev = document.getElementById('pPrev');
     const pNext = document.getElementById('pNext');
     const pCount = document.getElementById('pCount');
     const pCaption = document.getElementById('pCaption');
     let cur = 0, pic = 0, pics = [], caps = [], sites = [], view = 'sites', canBack = true;
+
+    function mediaKind(src) {
+      return /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(src) ? 'video' : 'img';
+    }
+    function stopMedia() {
+      mVideo.pause();
+      mVideo.removeAttribute('src');
+      mVideo.load();
+    }
 
     function showView(v) {
       view = v;
@@ -453,14 +479,24 @@
         const cover = s.cover || (s.photos[0] && s.photos[0][0]) || '';
         const b = document.createElement('button');
         b.className = 'site-card';
-        b.innerHTML = '<div class="cov"><img alt=""></div><div class="meta"><span class="nm"></span><span class="ct"></span></div>';
-        const im = b.querySelector('img');
-        im.loading = 'lazy';
-        im.onerror = () => { im.style.display = 'none'; };
-        im.src = cover;
-        im.alt = (s.name || d.title) + ' 封面';
+        b.innerHTML = '<div class="cov"></div><div class="meta"><span class="nm"></span><span class="ct"></span></div>';
+        const cov = b.querySelector('.cov');
+        if (mediaKind(cover) === 'video') {
+          const v = document.createElement('video');
+          v.muted = true; v.playsInline = true; v.preload = 'metadata';
+          v.onerror = () => { v.style.display = 'none'; };
+          v.src = cover + '#t=0.5';
+          cov.appendChild(v);
+        } else {
+          const im = document.createElement('img');
+          im.loading = 'lazy';
+          im.onerror = () => { im.style.display = 'none'; };
+          im.src = cover;
+          im.alt = (s.name || d.title) + ' 封面';
+          cov.appendChild(im);
+        }
         b.querySelector('.nm').textContent = s.name || ('案場 ' + (k + 1));
-        b.querySelector('.ct').textContent = s.photos.length + ' 張照片';
+        b.querySelector('.ct').textContent = s.photos.length + ' 個項目';
         b.onclick = () => openSite(k, true);
         siteGrid.appendChild(b);
       });
@@ -468,7 +504,7 @@
       else showView('sites');
     }
 
-    /* 第三層：照片 */
+    /* 第三層：照片與影片 */
     function openSite(k, back) {
       const s = sites[k] || { name: '', photos: [] };
       const d = tiles[cur].dataset;
@@ -481,9 +517,16 @@
       thumbsBox.innerHTML = '';
       if (pics.length > 1) {
         pics.forEach((src, j) => {
-          const t = document.createElement('img');
-          t.loading = 'lazy';
-          t.src = src; t.alt = caps[j] || ('縮圖 ' + (j + 1));
+          let t;
+          if (mediaKind(src) === 'img') {
+            t = document.createElement('img');
+            t.loading = 'lazy';
+            t.src = src; t.alt = caps[j] || ('縮圖 ' + (j + 1));
+          } else {
+            t = document.createElement('span');
+            t.className = 'vthumb';
+            t.textContent = '▶';
+          }
           t.onclick = () => setPic(j);
           thumbsBox.appendChild(t);
         });
@@ -493,17 +536,26 @@
     }
 
     function setPic(n) {
+      stopMedia();
       if (!pics.length) {
         mImg.style.display = 'none';
+        mVideo.style.display = 'none';
         pPrev.style.display = pNext.style.display = pCount.style.display = 'none';
         pCaption.textContent = '';
         return;
       }
       pic = (n + pics.length) % pics.length;
-      mImg.style.display = '';
-      mImg.onerror = () => { mImg.style.display = 'none'; };
-      mImg.src = pics[pic];
-      mImg.alt = caps[pic] || ('案例展示 ' + (pic + 1));
+      const src = pics[pic], kind = mediaKind(src);
+      shot.classList.toggle('media-on', kind === 'video');
+      mImg.style.display = kind === 'img' ? '' : 'none';
+      mVideo.style.display = kind === 'video' ? 'block' : 'none';
+      if (kind === 'img') {
+        mImg.onerror = () => { mImg.style.display = 'none'; };
+        mImg.src = src;
+        mImg.alt = caps[pic] || ('案例展示 ' + (pic + 1));
+      } else {
+        mVideo.src = src;
+      }
       pCaption.textContent = caps[pic] || '';
       const multi = pics.length > 1;
       pPrev.style.display = pNext.style.display = pCount.style.display = multi ? '' : 'none';
@@ -512,7 +564,8 @@
         t.classList.toggle('active', i === pic);
         if (i === pic) t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       });
-      if (multi) { new Image().src = pics[(pic + 1) % pics.length]; }
+      const nx = pics[(pic + 1) % pics.length];
+      if (multi && mediaKind(nx) === 'img') { new Image().src = nx; }
     }
 
     function openM(i) {
@@ -522,6 +575,7 @@
       document.body.style.overflow = 'hidden';
     }
     function closeM() {
+      stopMedia();
       modal.classList.remove('open');
       modal.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
@@ -529,9 +583,9 @@
 
     tiles.forEach((t, i) => t.addEventListener('click', () => openM(i)));
     document.getElementById('mClose').onclick = closeM;
-    document.getElementById('mPrev').onclick = () => showService(cur - 1);
-    document.getElementById('mNext').onclick = () => showService(cur + 1);
-    backBtn.onclick = () => showView('sites');
+    document.getElementById('mPrev').onclick = () => { stopMedia(); showService(cur - 1); };
+    document.getElementById('mNext').onclick = () => { stopMedia(); showService(cur + 1); };
+    backBtn.onclick = () => { stopMedia(); showView('sites'); };
     pPrev.onclick = () => setPic(pic - 1);
     pNext.onclick = () => setPic(pic + 1);
     modal.addEventListener('click', e => { if (e.target === modal) closeM(); });
@@ -539,8 +593,9 @@
     document.addEventListener('keydown', e => {
       if (!modal.classList.contains('open')) return;
       if (e.key === 'Escape') {
-        if (view === 'photos' && canBack) showView('sites'); else closeM();
+        if (view === 'photos' && canBack) { stopMedia(); showView('sites'); } else closeM();
       }
+      if (e.target === mVideo) return;
       if (view === 'photos') {
         if (e.key === 'ArrowLeft') setPic(pic - 1);
         if (e.key === 'ArrowRight') setPic(pic + 1);
@@ -551,9 +606,9 @@
     });
 
     let sx = 0;
-    const shot = document.querySelector('.shot');
     shot.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
     shot.addEventListener('touchend', e => {
+      if (e.target === mVideo) return;
       const dx = e.changedTouches[0].clientX - sx;
       if (Math.abs(dx) > 50) setPic(pic + (dx < 0 ? 1 : -1));
     });
