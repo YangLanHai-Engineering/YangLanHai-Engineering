@@ -138,6 +138,17 @@
     .foot-inner { max-width:1100px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; }
     .foot-logo { height:90px; width:auto; display:block; }
 
+    /* 訪客計數器（左下角） */
+    .visitor-counter { position:fixed; left:16px; bottom:16px; z-index:50; display:flex; align-items:center; gap:10px;
+                       background:rgba(18,54,92,.94); color:#fff; padding:8px 14px; border-radius:14px;
+                       box-shadow:0 6px 18px rgba(0,0,0,.25); font-size:.8rem; line-height:1.2; }
+    .visitor-counter .vc-label { opacity:.85; white-space:nowrap; }
+    .visitor-counter .vc-digits { display:flex; gap:3px; }
+    .visitor-counter .vc-digits span { min-width:18px; padding:4px 3px; text-align:center; font-weight:bold; font-size:1rem;
+                                       background:#0e1a2b; border-radius:5px; color:#6ee7a0; border:1px solid rgba(255,255,255,.12); }
+    .visitor-counter .vc-pv { opacity:.8; white-space:nowrap; border-left:1px solid rgba(255,255,255,.25); padding-left:10px; }
+    .visitor-counter .vc-raw { display:none; }
+
     @media (max-width:700px) {
       .svc { flex-wrap:wrap; gap:6px 16px; padding:18px 20px; }
       .svc h3 { width:auto; font-size:1.4rem; }
@@ -152,6 +163,9 @@
       .site-grid { grid-template-columns:1fr 1fr; gap:12px; padding:12px 16px 8px; }
       .sites-head { padding:22px 60px 8px 16px; }
       .modal-nav { padding:12px 16px 20px; }
+      .visitor-counter { left:8px; bottom:8px; padding:6px 10px; gap:6px; font-size:.7rem; }
+      .visitor-counter .vc-digits span { min-width:15px; font-size:.85rem; }
+      .visitor-counter .vc-pv { display:none; }
     }
     @media (max-width:420px) { .site-grid { grid-template-columns:1fr; } }
   </style>
@@ -200,7 +214,7 @@
         <span class="no">07</span><h3>人造石成型</h3><p>檯面等人造石訂製加工。</p><span class="go">案例展示 ›</span>
       </button>
       <button class="svc reveal" data-key="p8" data-title="樓層板與外牆防水" data-desc="現場確認滲漏位置後處理防水層與收邊，施工後空間乾爽清潔。">
-        <span class="no">08</span><h3>樓層板與外牆防水</h3><p>滲漏判斷與防水施工，外牆先場勘再報價，樓層板依照片判斷是否直接施作。</p><span class="go">案例展示 ›</span>
+        <span class="no">08</span><h3>樓層板與外牆防水</h3><p>滲漏判斷與防水施工，先場勘再報價。</p><span class="go">案例展示 ›</span>
       </button>
     </div>
   </section>
@@ -254,9 +268,7 @@
   <section id="contact">
     <h2 class="reveal">聯絡我們</h2>
     <p class="reveal">陽嵐海工程有限公司｜統編 94136064<br>
-    電話：03-4798590<br>
-    網路工程業務 彭禹涵<br>
-    手機：0988-197-736<br>
+    電話：03-4798590　手機：0988-197-736<br>
     地址：桃園市龍潭區龍華路一段39號</p>
     <div class="qrbox reveal">
       <img src="line-qr.png" alt="陽嵐海工程 LINE 官方帳號 QR Code">
@@ -272,6 +284,17 @@
       <span>© 陽嵐海工程有限公司 Yang Lan Hai Engineering Ltd.</span>
     </div>
   </footer>
+
+  <!-- 訪客計數器（左下角）：以訪客為單位計算，同一位訪客重複瀏覽只算 1 人 -->
+  <div id="busuanzi_container_site_uv" style="display:none">
+    <div class="visitor-counter" aria-label="網站訪客計數">
+      <span class="vc-label">累計訪客</span>
+      <span class="vc-digits" id="vcDigits"></span>
+      <span class="vc-raw" id="busuanzi_value_site_uv"></span>
+      <span class="vc-pv">瀏覽 <span id="busuanzi_value_site_pv"></span> 次</span>
+    </div>
+  </div>
+  <script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
 
   <script>
     /* =====================================================
@@ -423,8 +446,7 @@
       ],
       /* 防水案例：影片放在 p8/a/ 資料夾，檔名 01.mp4。要加第二支就複製一行改成 02.mp4 */
       p8: [{ name: '樓層板與外牆防水', photos: [
-          ['p8/a/02.mp4', '樓層板與外牆防水施工影片1'],
-          ['p8/a/03.mp4', '樓層板與外牆防水施工照片2'],
+          ['p8/a/01.mp4', '樓層板與外牆防水施工影片']
         ]}
       ]
     };
@@ -614,6 +636,24 @@
       const dx = e.changedTouches[0].clientX - sx;
       if (Math.abs(dx) > 50) setPic(pic + (dx < 0 ? 1 : -1));
     });
+
+    /* 訪客計數器：把數字畫成方框樣式 */
+    (function () {
+      const raw = document.getElementById('busuanzi_value_site_uv');
+      const box = document.getElementById('vcDigits');
+      function draw() {
+        const n = (raw.textContent || '').replace(/\D/g, '');
+        if (!n) return;
+        box.innerHTML = '';
+        n.padStart(5, '0').split('').forEach(d => {
+          const s = document.createElement('span');
+          s.textContent = d;
+          box.appendChild(s);
+        });
+      }
+      new MutationObserver(draw).observe(raw, { childList: true, characterData: true, subtree: true });
+      draw();
+    })();
   </script>
 </body>
 </html>
